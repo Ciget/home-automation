@@ -1,0 +1,58 @@
+blueprint:
+  name: Enhanced Occupancy/Motion-activated Lights & Switches
+  description: Turn on lights or MQTT switches when occupancy or motion is detected.
+  domain: automation
+  input:
+    motion_entity:
+      name: Presence/Motion Sensor
+      description: The sensor to monitor for occupancy (Binary Sensor).
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+              # This now allows any binary sensor, but focuses on occupancy/motion
+    target_entities:
+      name: Targets
+      description: The lights or MQTT switches you want to control.
+      selector:
+        target:
+          entity:
+            - domain: light
+            - domain: switch
+    no_motion_wait:
+      name: Wait time
+      description: Time to leave the device on after occupancy is no longer detected.
+      default: 120
+      selector:
+        number:
+          min: 0
+          max: 3600
+          unit_of_measurement: seconds
+
+mode: restart
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: !input motion_entity
+    from: "off"
+    to: "on"
+
+actions:
+  - alias: "Turn on the targets"
+    action: homeassistant.turn_on
+    target: !input target_entities
+    
+  - alias: "Wait until sensor clears"
+    wait_for_trigger:
+      - trigger: state
+        entity_id: !input motion_entity
+        from: "on"
+        to: "off"
+        
+  - alias: "Dwell time before turning off"
+    delay: !input no_motion_wait
+    
+  - alias: "Turn off the targets"
+    action: homeassistant.turn_off
+    target: !input target_entities
